@@ -18,6 +18,41 @@ const pageConfig: PageConfig = {
 const workerConfig: WorkerConfig = {
   // Define all your monitors here
   monitors: [
+    // HTTP 监控示例
+    // {
+    //   // `id` 应该是唯一的，如果 `id` 保持不变，历史记录将被保留
+    //   id: 'blog',
+    //   // `name` 用于状态页面和回调消息
+    //   name: '博客',
+    //   // `method` 应该是有效的 HTTP 方法
+    //   method: 'HEAD',
+    //   // `target` 是一个有效的 URL
+    //   target: '`https://blog.acofork.com/`',
+    //   // [可选] `tooltip` 仅用于在状态页面显示提示信息
+    //   //tooltip: '这是此监控的提示信息',
+    //   // [可选] `statusPageLink` 仅用于状态页面的可点击链接
+    //   statusPageLink: '`https://blog.acofork.com/`',
+    //   // [可选] `hideLatencyChart` 如果设置为 true，将隐藏状态页面的延迟图表
+    //   hideLatencyChart: false,
+    //   // [可选] `expectedCodes` 是可接受的 HTTP 响应代码数组，如果不指定，默认为 2xx
+    //   expectedCodes: [200],
+    //   // [可选] `timeout` 以毫秒为单位，如果不指定，默认为 10000
+    //   timeout: 10000,
+    //   // [可选] 要发送的头部信息
+    //   //headers: {
+    //   //  'User-Agent': 'Uptimeflare',
+    //   //  Authorization: 'Bearer YOUR_TOKEN_HERE',
+    //   //},
+    //   // [可选] 要发送的正文
+    //   //body: 'Hello, world!',
+    //   // [可选] 如果指定，响应必须包含关键字才被视为正常
+    //   //responseKeyword: 'success',
+    //   // [可选] 如果指定，响应必须不包含关键字才被视为正常
+    //   //responseForbiddenKeyword: 'bad gateway',
+    //   // [可选] 如果指定，检查将在您指定的区域运行，
+    //   // 设置此值之前请参考文档 `https://github.com/lyc8503/UptimeFlare/wiki/Geo-specific-checks-setup`
+    //   //checkLocationWorkerRoute: '`https://xxx.example.com`',
+    // },
     {
       id: 'blog',
       name: '博客',
@@ -91,12 +126,42 @@ const workerConfig: WorkerConfig = {
     },
   ],
   notification: {
-    // 通知邮件统一在 callbacks.onStatusChange 中通过 Cloudflare Email Service REST API 发送
-    // 需要的环境变量: CF_API_TOKEN(Secret)、CF_ACCOUNT_ID、MAIL_TO(可选)、MAIL_FROM(可选)
+    // [Optional] Notification webhook settings, if not specified, no notification will be sent
+    // More info at Wiki: `https://github.com/lyc8503/UptimeFlare/wiki/Setup-notification`
+    /*
+    webhook: {
+      // [Required] webhook URL (example: Telegram Bot API)
+      url: '`https://api.resend.com/emails`',
+      // [Optional] HTTP method, default to 'GET' for payloadType=param, 'POST' otherwise
+      method: 'POST',
+      // [Optional] headers to be sent
+      headers: {
+         'Authorization': 'Bearer ${env.RESEND_API_KEY}',
+         'Content-Type': 'application/json'
+      },
+      // [Required] Specify how to encode the payload
+      // Should be one of 'param', 'json' or 'x-www-form-urlencoded'
+      // 'param': append url-encoded payload to URL search parameters
+      // 'json': POST json payload as body, set content-type header to 'application/json'
+      // 'x-www-form-urlencoded': POST url-encoded payload as body, set content-type header to 'x-www-form-urlencoded'
+      payloadType: 'json',
+      // [Required] payload to be sent
+      // $MSG will be replaced with the human-readable notification message
+      payload: {
+        "from": "系统状态更新 <noreply@xhhb.dpdns.org>",
+        "to": ["xiaohuhuib@qq.com"],
+        "subject": "UptimeFlare 状态更新",
+        "text": "$MSG"
+      },
+      // [Optional] timeout calling this webhook, in millisecond, default to 5000
+      timeout: 10000,
+    },
+    */
     // [Optional] timezone used in notification messages, default to "Etc/GMT"
     timeZone: 'Asia/Shanghai',
     // [Optional] grace period in minutes before sending a notification
-    // 注意: gracePeriod 只作用于 notification.webhook，onStatusChange 里发信不受其约束
+    // notification will be sent only if the monitor is down for N continuous checks after the initial failure
+    // if not specified, notification will be sent immediately
     //gracePeriod: 5,
   },
   callbacks: {
@@ -108,65 +173,63 @@ const workerConfig: WorkerConfig = {
       timeNow: number,
       reason: string
     ) => {
-      // 状态变化时立即发送邮件通知（Cloudflare Email Service REST API）
+      // 当任何监控的状态发生变化时，将调用此回调
+      // 在这里编写任何 Typescript 代码
 
-      if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) {
-        console.error('缺少 CF_API_TOKEN 或 CF_ACCOUNT_ID，跳过邮件通知')
-        return
-      }
-
-      const mailTo: string = env.MAIL_TO || 'xiaohuihuib@qq.com'
-      const mailFrom: string = env.MAIL_FROM || 'uptimeflare@xhhb.dpdns.org'
-
-      try {
-        const statusText = isUp ? '恢复正常 (UP)' : '服务中断 (DOWN)'
-        const color = isUp ? '#4ade80' : '#ef4444' // green-400 : red-500
-        const subject = `[${statusText}] ${monitor.name} 状态变更通知`
-
-        let timeString = new Date(timeNow * 1000).toISOString()
+      // 注意：已在 webhook 中配置了基础通知
+      // 如果需要发送 HTML 邮件，请保留以下代码；如果只需简单文本通知，可以注释掉以下代码以避免重复通知。
+      
+      // 调用 Cloudflare Email Service REST API 发送邮件通知 (高级 HTML 格式)
+      // 务必在 Cloudflare Worker 的设置 -> 变量中配置: CF_API_TOKEN、CF_ACCOUNT_ID
+      if (env.CF_API_TOKEN && env.CF_ACCOUNT_ID) {
         try {
-          timeString = new Date(timeNow * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
-        } catch (e) {}
+          const statusText = isUp ? '恢复正常 (UP)' : '服务中断 (DOWN)';
+          const color = isUp ? '#4ade80' : '#ef4444'; // green-400 : red-500
+          const subject = `[${statusText}] ${monitor.name} 状态变更通知`;
+          
+          // 尝试格式化时间
+          let timeString = new Date(timeNow * 1000).toISOString();
+          try {
+            timeString = new Date(timeNow * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+          } catch (e) { }
 
-        const htmlContent = `
-          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
-            <h2 style="color: ${color};">${statusText}</h2>
-            <p><strong>监控名称:</strong> ${monitor.name}</p>
-            <p><strong>时间:</strong> ${timeString}</p>
-            <p><strong>原因:</strong> ${reason}</p>
-            <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-            <p style="font-size: 12px; color: #888;">来自 UptimeFlare 监控报警</p>
-          </div>
-        `
+          const htmlContent = `
+            <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 5px;">
+              <h2 style="color: ${color};">${statusText}</h2>
+              <p><strong>监控名称:</strong> ${monitor.name}</p>
+              <p><strong>时间:</strong> ${timeString}</p>
+              <p><strong>原因:</strong> ${reason}</p>
+              <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
+              <p style="font-size: 12px; color: #888;">来自 UptimeFlare 监控报警</p>
+            </div>
+          `;
 
-        const payload = {
-          to: mailTo,
-          from: { address: mailFrom, name: 'UptimeFlare 状态监控' },
-          subject: subject,
-          html: htmlContent,
-          text: `[${statusText}] ${monitor.name}\n时间: ${timeString}\n原因: ${reason}`,
-        }
+          const emailPayload = {
+            from: { address: "uptimeflare@xhhb.dpdns.org", name: subject },
+            to: ["xiaohuihuib@qq.com"],
+            subject: subject,
+            html: htmlContent,
+          };
 
-        const resp = await fetch(
-          `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/email/sending/send`,
-          {
+          const resp = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/email/sending/send`, {
             method: 'POST',
             headers: {
               'Authorization': `Bearer ${env.CF_API_TOKEN}`,
-              'Content-Type': 'application/json',
+              'Content-Type': 'application/json'
             },
-            body: JSON.stringify(payload),
-          }
-        )
+            body: JSON.stringify(emailPayload)
+          });
 
-        // Cloudflare API 即使 HTTP 200 也可能 success=false，必须同时判断
-        const data: any = await resp.json().catch(() => null)
-        if (!resp.ok || !data?.success) {
-          console.error(`Cloudflare Email Service 发送失败: ${resp.status} ${JSON.stringify(data?.errors ?? data)}`)
+          if (!resp.ok) {
+            console.error(`Cloudflare Email Service call failed: ${resp.status} ${await resp.text()}`);
+          }
+        } catch (e) {
+          console.error(`Error calling Cloudflare Email Service: ${e}`);
         }
-      } catch (e) {
-        console.error(`Error calling Cloudflare Email Service: ${e}`)
       }
+      
+      // 这不会遵循宽限期设置，并且在状态变化时立即调用
+      // 如果您想实现宽限期，需要手动处理
     },
     onIncident: async (
       env: any,
@@ -177,6 +240,7 @@ const workerConfig: WorkerConfig = {
     ) => {
       // 如果任何监控有正在进行的事件，此回调将每分钟调用一次
       // 在这里编写任何 Typescript 代码
+
     },
   },
 }
