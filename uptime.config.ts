@@ -185,7 +185,7 @@ const workerConfig: WorkerConfig = {
         try {
           const statusText = isUp ? '恢复正常 (UP)' : '服务中断 (DOWN)';
           const color = isUp ? '#4ade80' : '#ef4444'; // green-400 : red-500
-          const subject = `[${statusText}] ${monitor.name} 状态变更通知`;
+          const subject = 'UptimeFlare 状态监控';
           
           // 尝试格式化时间
           let timeString = new Date(timeNow * 1000).toISOString();
@@ -205,7 +205,7 @@ const workerConfig: WorkerConfig = {
           `;
 
           const emailPayload = {
-            from: { address: "uptimeflare@xhhb.dpdns.org", name: subject },
+            from: { address: "uptimeflare@xhhb.dpdns.org", name: "系统状态更新" },
             to: ["xiaohuihuib@qq.com"],
             subject: subject,
             html: htmlContent,
