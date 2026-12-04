@@ -185,7 +185,24 @@ const workerConfig: WorkerConfig = {
         try {
           const statusText = isUp ? '恢复正常 (UP)' : '服务中断 (DOWN)';
           const color = isUp ? '#4ade80' : '#ef4444'; // green-400 : red-500
-          const subject = `[${statusText}] ${monitor.name} 状态变更通知`;
+          // 手动做 RFC 2047 编码：Cloudflare 只会编码中文片段、保留英文片段，
+          // 部分客户端（如 QQ 邮箱）会丢弃未编码的英文片段，导致主题显示异常
+          const encodeSubject = (text: string): string => {
+            const bytes = new TextEncoder().encode(text);
+            const words: string[] = [];
+            let start = 0;
+            while (start < bytes.length) {
+              let end = Math.min(start + 45, bytes.length);
+              // 按 UTF-8 字符边界切分，避免截断多字节字符
+              while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+              let binary = '';
+              for (let i = start; i < end; i++) binary += String.fromCharCode(bytes[i]);
+              words.push(`=?UTF-8?B?${btoa(binary)}?=`);
+              start = end;
+            }
+            return words.join(' ');
+          };
+          const subject = encodeSubject(`[${statusText}] ${monitor.name} 状态变更通知`);
           
           // 尝试格式化时间
           let timeString = new Date(timeNow * 1000).toISOString();
